@@ -1,4 +1,4 @@
-![Video settings](docs/dosi-dosi-logo.svg)
+![dosi-dosi logo](docs/dosi-dosi-logo.svg)
 
 # dosi-dosi
 
