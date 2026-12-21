@@ -1,0 +1,60 @@
+dosi-dosi License
+
+Copyright (c) 2026 Roland Hidvegi. All rights reserved.
+
+This license covers dosi-dosi: the software, its source code, the fonts, the
+icons, the artwork and the documentation (together, "the Software").
+
+1. Permission to use
+
+   You may download, install and use the Software free of charge, for your
+   own personal, non-commercial use.
+
+2. What is not allowed
+
+   Without the prior written permission of the copyright holder you may not:
+
+   a) modify, adapt, translate or create derivative works of the Software, or
+      of any part of it;
+   b) reuse any part of the Software (including its code, fonts, icons or
+      artwork) in another project, product or work;
+   c) sell, rent, lease, license or otherwise commercially exploit the
+      Software, or include it in a product, device, bundle or service that is
+      sold or offered for a fee;
+   d) redistribute the Software or any part of it, modified or unmodified,
+      including through other websites, download services, SD card images or
+      pre-installed devices;
+   e) remove or change this license or any copyright notice.
+
+   The Software is to be obtained only from its official GitHub repository.
+   Sharing a link to that repository is welcome.
+
+3. Contributions
+
+   Bug reports and suggestions are welcome through the official repository.
+   Any code or material you submit may be used by the copyright holder in the
+   Software without obligation to you.
+
+4. Third-party material
+
+   Box art, logos and game data that the Software downloads at your request
+   come from their own sources (such as libretro-thumbnails and
+   libretro-database) and remain subject to their own terms. They are not
+   part of the Software and are not covered by this license.
+
+5. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+   WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+   IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE, INCLUDING ANY LOSS OF DATA OR DAMAGE TO YOUR DEVICE.
+
+6. Termination
+
+   If you break these terms, your permission to use the Software ends
+   automatically.
+
+For any use not allowed above, ask the copyright holder for permission.
