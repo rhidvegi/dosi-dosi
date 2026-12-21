@@ -2,7 +2,7 @@
 
 # dosi-dosi
 
-**A graphical, controller-first menu for [MiSTer FPGA](https://github.com/MiSTer-devel).**
+**A graphical, lightweight, controller-first frontend for [MiSTer FPGA](https://github.com/MiSTer-devel).**
 
 *dosi-dosi* (どしどし) is Japanese for "one after another, go right ahead" — which is what it is for: pick a system, flip through your games one by one, and play.
 
