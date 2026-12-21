@@ -1,3 +1,7 @@
+| ![Video settings](docs/video-settings.png) |
+
+---
+
 # dosi-dosi
 
 **A graphical, controller-first menu for [MiSTer FPGA](https://github.com/MiSTer-devel).**
