@@ -1,6 +1,4 @@
-| ![Video settings](docs/video-settings.png) |
-
----
+![Video settings](docs/dosi-dosi-logo.svg)
 
 # dosi-dosi
 
@@ -14,7 +12,6 @@ dosi-dosi replaces the stock text menu with a clean, pixel-art interface: system
 
 It is a single Python file on your SD card. It does not replace the MiSTer's own program, and one uninstall puts everything back the way it was.
 
----
 
 ## Screenshots
 
@@ -26,7 +23,6 @@ It is a single Python file on your SD card. It does not replace the MiSTer's own
 |---|
 | ![Video settings](docs/video-settings.png) |
 
----
 
 ## Features
 
@@ -58,7 +54,6 @@ It is a single Python file on your SD card. It does not replace the MiSTer's own
 - Starts within about a second of power-on and comes back from a game without flashing the stock menu.
 - All settings are also kept in a plain, hand-editable **`dosi-dosi.ini`** you can back up or copy to another MiSTer.
 
----
 
 ## Install
 
@@ -77,7 +72,6 @@ On the first start the menu counts your games (a short "Loading" screen). Then o
 
 What existed before is recorded, so the uninstall can put it back exactly.
 
----
 
 ## Controls
 
@@ -93,7 +87,6 @@ What existed before is recorded, so the uninstall can put it back exactly.
 
 Both combos are taught once in **Settings**: hold the buttons you want for 2 seconds.
 
----
 
 ## Where things are
 
@@ -115,7 +108,6 @@ The scripts stay in `/media/fat/Scripts`, because the MiSTer only runs scripts f
 
 Edit it by hand and restart: the menu applies it on the next start. It only does so when the file was really edited, so changes you make directly in `MiSTer.ini` are never overwritten.
 
----
 
 ## Uninstall
 
@@ -130,7 +122,6 @@ Either way the MiSTer restarts with the stock menu, and:
 
 Your games, cores and saves are never touched.
 
----
 
 ## Files in this repository
 
@@ -144,17 +135,14 @@ Your games, cores and saves are never touched.
 | `src/fast_switch.c` | Source of the early-start helper. Build: `zig cc -target arm-linux-musleabihf -mcpu=cortex_a9 -Os -static -s -o fast_switch fast_switch.c` |
 | `docs/` | Screenshots for this page. |
 
----
 
 ## Known limitations
 
 - At power-on the stock menu is visible for about one second: the MiSTer draws it before anything else can run.
 - Box art matching uses No-Intro and Redump file names; differently named files may not find their art.
 - Screenshots taken in a game are the raw core picture, without the shadow mask.
-- The large title font covers the common punctuation (`- ' . , : & ! ( ) "`); rarer characters show as spaces.
 - If something goes wrong, the log is at `/media/fat/dosi-dosi/dosi-dosi.log`.
 
----
 
 ## Credits
 
