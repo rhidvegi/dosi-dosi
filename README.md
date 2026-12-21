@@ -12,6 +12,8 @@ dosi-dosi replaces the stock text menu with a clean, pixel-art interface: system
 
 It is a single Python file on your SD card. It does not replace the MiSTer's own program, and one uninstall puts everything back the way it was.
 
+[Download latest release](https://github.com/rhidvegi/dosi-dosi/releases/latest)
+
 
 ## Screenshots
 
