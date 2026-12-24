@@ -30,7 +30,7 @@ It is a single Python file on your SD card. It does not replace the MiSTer's own
 
 ### Browse and play
 - **Systems grid** with pixel-art icons and game counts. Only systems that actually have games are shown.
-- **One game per screen:** box art, logo, title, year and publisher, and a big Play button. Left and right flip through the list.
+- **One game per screen:** box art, logo, title, year and publisher (for arcade games also the core it runs on, in brackets), and a big Play button. Left and right flip through the list.
 - **A–Z bar** at the bottom jumps straight to a letter; **#** jumps to titles that start with a number (like *1941* or *1944*).
 - **Search** inside a system with an on-screen keyboard you type with the controller.
 - **Arcade filter** that hides clones, bootlegs and BIOS sets.
