@@ -1692,6 +1692,34 @@ def game_info(item):
     return info
 
 
+_core_cache = {}
+
+
+def game_core(item):
+    """Arcade játéknál a core neve az MRA <rbf> sorából (pl. 'jtcps2'), hogy két
+    forrásból telepített azonos játék megkülönböztethető legyen. Az 'Arcade-'
+    előtag és a dátum ('_20260714') nélkül. Más rendszernél üres."""
+    path = item.get('path') or ''
+    if not path.lower().endswith('.mra'):
+        return ''
+    if path not in _core_cache:
+        core = ''
+        try:
+            with open(path, encoding='utf-8', errors='replace') as f:
+                found = re.search(r'<rbf[^>]*>\s*([^<]*?)\s*</rbf>', f.read(65536), re.I)
+            if found:
+                core = os.path.basename(found.group(1).replace('\\', '/'))
+                core = re.sub(r'\.rbf$', '', core, flags=re.I)
+                core = re.sub(r'_\d{8}[a-z]?$', '', core)
+                core = re.sub(r'^arcade[-_]', '', core, flags=re.I)
+        except OSError:
+            pass
+        if len(_core_cache) > 2000:
+            _core_cache.clear()
+        _core_cache[path] = core
+    return _core_cache[path]
+
+
 def folder_signature(system):
     """A rendszer mappáinak módosítási ideje: ha nem változott, a darabszám sem."""
     folders = [system['folder']] if system.get('folder') else system.get('game_dirs', [])
@@ -2912,7 +2940,8 @@ class App:
             height += logo_h + 16
         if year or item.get('new'):
             height += 10 + 13
-        if publisher:
+        core = game_core(item)
+        if publisher or core:
             height += 13 + 10
         cy, x = self.COVER[1] + self.COVER[3] // 2, self.TEXT_X
         top = cy - height // 2
@@ -2933,8 +2962,11 @@ class App:
         for number, line in enumerate(lines):
             self.large.draw(x, top + 15 + number * 20, line, WHITE, BLACK)
         top += len(lines) * 15 + (len(lines) - 1) * 5
-        if publisher:
-            self.small.draw(x, top + 13 + 10, self.small.fit(publisher.upper(), self.TEXT_W), GRAY_DETAIL, BLACK)
+        if publisher or core:
+            # A gyártó sorában zárójelben a core is (két forrásból telepített azonos
+            # játéknál ez különbözik): 'TAITO, (jtcps1)'.
+            text = ', '.join(t for t in (publisher.upper(), '(%s)' % core if core else '') if t)
+            self.small.draw(x, top + 13 + 10, self.small.fit(text, self.TEXT_W), GRAY_DETAIL, BLACK)
             top += 13 + 10
         top += 23
         label = 'Play'
