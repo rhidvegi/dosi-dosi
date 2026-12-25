@@ -39,6 +39,7 @@ It is a single Python file on your SD card. It does not replace the MiSTer's own
 
 ### Box art and info
 - Box art, logos, year and publisher are downloaded on request from [libretro-thumbnails](https://github.com/libretro-thumbnails) and [libretro-database](https://github.com/libretro/libretro-database), only for the systems you show. Arcade data comes from the MRA files.
+- The settings tile shows **Everything available downloaded** once nothing more can be found for the shown systems.
 
 ### Button combos (any USB controller)
 - **Exit game combo:** hold your chosen buttons for 2 seconds in any game to return to the menu.
@@ -53,6 +54,8 @@ It is a single Python file on your SD card. It does not replace the MiSTer's own
 
 ### Made for the MiSTer
 - Pixel-perfect bitmap fonts and icons, integer-scaled at any resolution.
+- Page changes slide in with a short eight-column mask transition; flipping through games stays instant.
+- The MiSTer resolution popup is hidden in the menu and still shows in games.
 - Starts within about a second of power-on and comes back from a game without flashing the stock menu.
 - All settings are also kept in a plain, hand-editable **`dosi-dosi.ini`** you can back up or copy to another MiSTer.
 
@@ -70,10 +73,14 @@ On the first start the menu counts your games (a short "Loading" screen). Then o
 
 ### What the installer changes
 - adds a clearly marked block to `linux/user-startup.sh` and leaves the rest of the file untouched,
-- adds an early start script `/etc/init.d/S03dosi-dosi`, so the stock menu is visible for as short a time as possible.
+- adds an early start script `/etc/init.d/S03dosi-dosi`, so the stock menu is visible for as short a time as possible,
+- sets `video_info=0` in the `[Menu]` part of `MiSTer.ini` (menu only), so the resolution popup does not cover dosi-dosi.
 
 What existed before is recorded, so the uninstall can put it back exactly.
 
+
+### Back to dosi-dosi
+The **×** in the header closes dosi-dosi completely and leaves you in the stock MiSTer menu. To get back, run **dosi-dosi-start** from its **Scripts** page (or just restart the MiSTer).
 
 ## Controls
 
@@ -131,6 +138,7 @@ Your games, cores and saves are never touched.
 |---|---|
 | `Scripts/dosi-dosi.py` | The menu. One file with the fonts, icons, system catalog and the early-start helper built in. |
 | `Scripts/dosi-dosi-install.sh`, `Scripts/dosi-dosi-uninstall.sh` | Install and uninstall. |
+| `Scripts/dosi-dosi-start.sh` | Back to dosi-dosi from the stock menu. |
 | `Scripts/dosi-dosi-tools.sh`, `Scripts/dosi-dosi-update.sh` | Run Update All and mark what it added as new. |
 | `fonts/dosi-dosi.ttf`, `fonts/dosi-dosi-large.ttf` | The two pixel fonts (small 7×10, large 11×15 capitals), for design tools. |
 | `icons/*.svg` | The pixel-art system icons, for design tools. |
