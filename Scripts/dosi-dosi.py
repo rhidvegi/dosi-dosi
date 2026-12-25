@@ -152,6 +152,49 @@ class Screen:
             self.fb[:] = self.buf.translate(bytes(int(v * k) for v in range(256)))
         self.present()
 
+    def mask_in(self, columns=8, duration=0.55, grow=0.3, frame=None):
+        """Oldalváltás: az új kép (buf) 8 egyforma széles hasábban jelenik meg a régi
+        fölött. A hasábok függőlegesen középről, 0 magasságról nőnek teljes magasra,
+        ease-in-out mozgással, egymás után késleltetve. Képkockánként csak az újonnan
+        kitakart sorokat másoljuk, így a MiSTer-en is folyamatos."""
+        if self.hold:
+            return
+        stride, pixel, height = self.stride, self.pixel, self.height
+        edges = [self.width * i // columns for i in range(columns + 1)]
+        shown = [0] * columns  # hasábonként az eddig kitakart félmagasság
+        half = (height + 1) // 2
+        center = height // 2
+        delay = (duration - grow) / max(1, columns - 1)
+        start = time.time()
+        while True:
+            now = time.time() - start
+            done = True
+            for c in range(columns):
+                t = min(1.0, max(0.0, (now - c * delay) / grow))
+                if t < 1:
+                    done = False
+                k = 4 * t * t * t if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2  # ease-in-out
+                target = half if t >= 1 else int(half * k)
+                old = shown[c]
+                if target <= old:
+                    continue
+                a, b = edges[c] * pixel, edges[c + 1] * pixel
+                for y in range(center - target, center - old):  # felső él
+                    if y >= 0:
+                        o = y * stride
+                        self.fb[o + a:o + b] = self.buf[o + a:o + b]
+                for y in range(center + old, center + target):  # alsó él
+                    if y < height:
+                        o = y * stride
+                        self.fb[o + a:o + b] = self.buf[o + a:o + b]
+                shown[c] = target
+            if frame:
+                frame()
+            if done:
+                break
+            time.sleep(0.008)
+        self.present()
+
     def present(self, y0=0, y1=None):
         """A hátsó puffer kiírása; y0..y1: csak a megváltozott sorok."""
         if self.hold:
@@ -545,6 +588,11 @@ def mister_released_input(skip=()):
     return False if tested else None
 
 
+# Ha váltáskor még nem volt ellenőrizhető eszköz (hidegindítás után a USB később
+# jelenik meg), a menü később, az eszközök megjelenése után még ellenőrzi a váltást.
+SWITCH_UNCHECKED = {'value': False}
+
+
 def switch_to_linux_screen(keyboard, attempts=4, skip=()):
     for attempt in range(1, attempts + 1):
         keyboard.press(KEY_F9)
@@ -553,7 +601,8 @@ def switch_to_linux_screen(keyboard, attempts=4, skip=()):
             time.sleep(0.1)
             released = mister_released_input(skip)
             if released is None:
-                log('No input device to check, assuming the switch worked.')
+                log('No input device to check, assuming the switch worked (checked again later).')
+                SWITCH_UNCHECKED['value'] = True
                 return True
             if released:
                 log('Switched to the Linux screen.')
@@ -758,7 +807,7 @@ def save_setting(key, value):
 
 
 # Belső adatok: ezek nem kerülnek a dosi-dosi.ini-be, és nem is írják újra.
-INTERNAL_SETTINGS = ('ini_originals', 'ini_originals_multi', 'samba_original', 'timezone_original',
+INTERNAL_SETTINGS = ('ini_originals', 'ini_originals_multi', 'ini_originals_menu', 'samba_original', 'timezone_original',
                      'video_pending', 'user_ini_hash')
 
 
@@ -1417,6 +1466,46 @@ def boxart_jobs(systems, hidden):
     return jobs
 
 
+# Ami a libretro-gyűjteményben biztosan nincs meg (nincs a listájában), azt
+# feljegyezzük: ha minden hiányzó ilyen, a menü kiírja, hogy minden letöltve.
+UNAVAILABLE = os.path.join(BOXART, '.index', 'unavailable.txt')
+COMPLETE_MESSAGE = 'Everything available downloaded'
+COMPLETE_CHECK = {'key': None}
+
+
+def job_key(kind, system, name):
+    return '%s\t%s\t%s' % (kind, system['id'], name)
+
+
+def missing_jobs(systems, hidden):
+    all_jobs = boxart_jobs(systems, hidden)
+    jobs = [('Named_Boxarts', j) for j in all_jobs if not os.path.exists(boxart_path(j[0], j[1]))]
+    jobs += [('Named_Logos', j) for j in all_jobs if not os.path.exists(logo_path(j[0], j[1]))]
+    return jobs
+
+
+def read_unavailable():
+    try:
+        with open(UNAVAILABLE, encoding='utf-8') as f:
+            return set(line.rstrip('\n') for line in f if line.strip())
+    except OSError:
+        return set()
+
+
+def check_download_complete(key):
+    """Háttérben: ha minden hiányzó borító és logó biztosan nem letölthető,
+    a letöltés csempéje kiírja, hogy minden megvan."""
+    try:
+        hidden, every = key
+        systems = [s for s in cached_systems() if s['id'] not in hidden and (every or has_games(s))]
+        unavailable = read_unavailable()
+        complete = all(job_key(kind, j[0], j[1]) in unavailable for kind, j in missing_jobs(systems, hidden))
+        if COMPLETE_CHECK['key'] == key and not DOWNLOAD['running'] and not DOWNLOAD['message']:
+            DOWNLOAD['message'] = COMPLETE_MESSAGE if complete else ''
+    except Exception as error:  # noqa: BLE001
+        log('Download check: %r' % (error,))
+
+
 def download_boxart(systems, hidden, report=None):
     """Hiányzó borítók, logók és év/kiadó adatok letöltése a /media/fat/boxart
     mappába; csak a menüben látható rendszerekhez."""
@@ -1445,12 +1534,12 @@ def download_boxart(systems, hidden, report=None):
                 log('Game info %s: %r' % (folder, error))
         _info_tables.clear()
         _info_cache.clear()
-        all_jobs = boxart_jobs(systems, hidden)
-        jobs = [('Named_Boxarts', j) for j in all_jobs if not os.path.exists(boxart_path(j[0], j[1]))]
-        jobs += [('Named_Logos', j) for j in all_jobs if not os.path.exists(logo_path(j[0], j[1]))]
+        jobs = missing_jobs(systems, hidden)
         DOWNLOAD['total'] = len(jobs)
         indexes = {}
+        unavailable, unsure = set(), 0
         for kind, (system, name, folders) in jobs:
+            got, tried = False, False
             DOWNLOAD['system'] = system['name']
             for folder in folders:
                 if (folder, kind) not in indexes:
@@ -1465,6 +1554,7 @@ def download_boxart(systems, hidden, report=None):
                 match = best_match(name, available, by_key) if available else safe_name(name)
                 if not match:
                     continue
+                tried = True
                 data = fetch('https://raw.githubusercontent.com/libretro-thumbnails/%s/master/%s/%s.png'
                              % (repo, kind, urllib.parse.quote(match)))
                 if data and data[:8] == b'\x89PNG\r\n\x1a\n':
@@ -1474,12 +1564,25 @@ def download_boxart(systems, hidden, report=None):
                         f.write(data)
                     os.replace(target + '.tmp', target)
                     DOWNLOAD['found' if kind == 'Named_Boxarts' else 'logos'] += 1
+                    got = True
                     break
+            if not got:
+                if tried:
+                    unsure += 1  # volt rá találat, de a letöltés nem sikerült (pl. hálózat)
+                else:
+                    unavailable.add(job_key(kind, system, name))
             DOWNLOAD['done'] += 1
             if report:
                 report()
-        DOWNLOAD['message'] = 'Downloaded %d box art and %d logos' % (DOWNLOAD['found'], DOWNLOAD['logos'])
-        log(DOWNLOAD['message'])
+        os.makedirs(os.path.dirname(UNAVAILABLE), exist_ok=True)
+        with open(UNAVAILABLE, 'w', encoding='utf-8') as f:
+            f.write(''.join(line + '\n' for line in sorted(unavailable)))
+        log('Downloaded %d box art and %d logos; %d not available, %d failed.'
+            % (DOWNLOAD['found'], DOWNLOAD['logos'], len(unavailable), unsure))
+        if unsure:
+            DOWNLOAD['message'] = 'Downloaded %d box art and %d logos' % (DOWNLOAD['found'], DOWNLOAD['logos'])
+        else:
+            DOWNLOAD['message'] = COMPLETE_MESSAGE
     except Exception:  # noqa: BLE001
         DOWNLOAD['message'] = 'Download failed see the log'
         log(traceback.format_exc())
@@ -2005,6 +2108,7 @@ class App:
             self.stack.append(self.state)
         self.page_name, self.page_arg = name, arg
         self.page = self.build(name, arg)
+        self.transition = True  # a következő kirajzolás maszkos átmenettel kerül ki
         self.selected, self.scroll, self.in_header = 0, 0, False
         self.header_index, self.in_bar = 0, False
         self.in_toolbar, self.toolbar_index = False, 0
@@ -2027,6 +2131,7 @@ class App:
         name, arg, selected, scroll = self.stack.pop()
         self.page_name, self.page_arg = name, arg
         self.page = self.build(name, arg)
+        self.transition = True
         self.selected = min(selected, max(0, len(self.page['items']) - 1))
         self.scroll, self.in_header = scroll, False
         self.in_bar = self.in_toolbar = False
@@ -2936,8 +3041,7 @@ class App:
         logo = logo_path(page['system'], item['name'])
         logo_w, logo_h = min(200, self.TEXT_W), 56
         has_logo = os.path.exists(logo)
-        if has_logo:
-            height += logo_h + 16
+        height += logo_h + 16  # a logó helye mindig megvan (logó nélkül is): a szöveg nem ugrál
         if year or item.get('new'):
             height += 10 + 13
         core = game_core(item)
@@ -2953,7 +3057,7 @@ class App:
                 px = self.ox + x * self.scale
                 py = self.oy + (top + logo_h) * self.scale - ih
                 self.s.blit_rows(px, py, [data[r * iw * 4:(r + 1) * iw * 4] for r in range(ih)])
-            top += logo_h + 16
+        top += logo_h + 16
         if year or item.get('new'):
             used = self.small.draw(x, top + 10, year, GRAY_DETAIL, BLACK) if year else 0
             if item.get('new'):
@@ -3039,7 +3143,12 @@ class App:
                     self.draw_home_footer(self.W // 2 - half, self.W // 2 + half)
         if not ((self.is_detail() or self.grid_bar()) and not self.keyboard):
             self.draw_status()
-        s.present()
+        if getattr(self, 'transition', False) and not self.keyboard:
+            self.transition = False
+            s.mask_in()
+        else:
+            self.transition = False
+            s.present()
 
 
 T0 = time.time()
@@ -3122,6 +3231,64 @@ def write_ini_value(key, value):
     os.replace(MISTER_INI + '.tmp', MISTER_INI)
     log('MiSTer.ini: %s=%s' % (key, value))
     export_user_ini()
+
+
+# A MiSTer a felbontás-infót (video_info) videómód-váltáskor mutatja. A dosi-dosi
+# megnyitásakor ez zavaró, játékban hasznos: ezért csak a menümag saját [Menu]
+# részébe írunk video_info=0-t, a [MiSTer] rész (a játékok) érintetlen marad.
+def menu_section_value(key, value, record=True):
+    """Egy kulcs beállítása (value=None: törlés) a MiSTer.ini [Menu] részében.
+    Az eredeti értéket (None: nem volt) az első módosításkor feljegyezzük."""
+    try:
+        with open(MISTER_INI, encoding='utf-8', errors='replace', newline='') as f:
+            text = f.read()
+    except OSError:
+        return
+    newline = '\r\n' if '\r\n' in text else '\n'
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.strip().lower() == '[menu]'), None)
+    hit, current = None, None
+    if start is not None:
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].strip().startswith('[')), len(lines))
+        for i in range(start + 1, end):
+            text_i = lines[i].strip()
+            if '=' in text_i and not text_i.startswith(';') and text_i.split('=', 1)[0].strip().lower() == key:
+                hit, current = i, text_i.split('=', 1)[1].split(';')[0].strip()
+    if current == value:
+        return
+    if record:
+        originals = load_settings().get('ini_originals_menu', {})
+        if key not in originals:
+            originals[key] = current
+            save_setting('ini_originals_menu', originals)
+    if value is None:
+        if hit is not None:
+            del lines[hit]
+            # A csak általunk létrehozott, üres [Menu] rész is menjen.
+            if start is not None and (start + 1 >= len(lines) or lines[start + 1].strip().startswith('[')):
+                del lines[start]
+                while start > 0 and start <= len(lines) and not lines[start - 1].strip():
+                    del lines[start - 1]
+                    start -= 1
+    elif hit is not None:
+        lines[hit] = '%s=%s' % (key, value)
+    elif start is not None:
+        lines.insert(start + 1, '%s=%s' % (key, value))
+    else:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        lines += ['', '[Menu]', '%s=%s' % (key, value)]
+    with open(MISTER_INI + '.tmp', 'w', encoding='utf-8', newline='') as f:
+        f.write(newline.join(lines) + newline)
+    os.replace(MISTER_INI + '.tmp', MISTER_INI)
+    log('MiSTer.ini [Menu]: %s=%s' % (key, value))
+
+
+def hide_menu_video_info():
+    try:
+        menu_section_value('video_info', '0')
+    except OSError as error:
+        log('MiSTer.ini [Menu]: %r' % (error,))
 
 
 def effect_name():
@@ -3832,6 +3999,14 @@ def download_status():
         if not DOWNLOAD['total']:
             return 'Downloading %s' % DOWNLOAD['system']
         return 'Downloading %d of %d' % (DOWNLOAD['done'], DOWNLOAD['total'])
+    # A látható rendszerek változásakor újra megnézzük (háttérben), minden megvan-e.
+    key = (frozenset(load_hidden()), show_every_system())
+    if key != COMPLETE_CHECK['key']:
+        COMPLETE_CHECK['key'] = key
+        if DOWNLOAD['message'] == COMPLETE_MESSAGE:
+            DOWNLOAD['message'] = ''
+        import threading
+        threading.Thread(target=check_download_complete, args=(key,), daemon=True).start()
     return DOWNLOAD['message'] or 'For the shown systems'
 
 
@@ -3912,7 +4087,11 @@ def run_menu(keyboard=None, switched=False):
         # Ha az előfutár váltott: újraindítás után (meleg indítás) a MiSTer pár
         # tized másodperccel később visszaveheti a képet. Ilyenkor újra lefoglalja
         # a kontrollert; ezt az első 4 másodpercben figyeljük, és újra váltunk.
-        verify_until = time.time() + 4 if keyboard and already else 0
+        verify_until = 0
+        if keyboard and SWITCH_UNCHECKED['value']:
+            verify_until = time.time() + 20  # az eszközök később jelennek meg: tovább figyeljük
+        elif keyboard and already:
+            verify_until = time.time() + 4
         next_check = time.time() + 0.3
         while app.result is None:
             actions = controls.poll(0.02)
@@ -4566,13 +4745,27 @@ class ExitHotkey:
                 log('Exit combo failed: %r' % (error,))
 
 
+REOPEN_FLAG = '/tmp/dosi-dosi-reopen'
+STARTED_MARK = '/tmp/dosi-dosi-started'  # a /tmp bekapcsoláskor kiürül
+
+
+def stop_fast_switch():
+    """A háttérben maradt gyorsindító (gombküldő) leállítása."""
+    import subprocess
+    try:
+        subprocess.run(['killall', 'fast_switch'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def watch():
     """Bekapcsoláskor indul, és a háttérben marad: valahányszor a MiSTer betölti
     a menümagot (bekapcsolás, újraindítás a menüből, kilépés egy játékból),
-    megnyitja a saját menüt. Az X-szel való kilépés után a gyári menü marad,
-    amíg a MiSTer újra be nem tölti a menümagot."""
+    megnyitja a saját menüt. Az X-szel való kilépés után leáll (a gyári menü
+    marad); a Scripts menü dosi-dosi-start szkriptje indítja újra."""
     log('Watcher started (%s).' % since_start())
     write_fast_switch()
+    hide_menu_video_info()
     # A virtuális billentyűzet már most létrejön: a MiSTer induláskor megnyitja.
     keyboard = None
     try:
@@ -4611,6 +4804,14 @@ def watch():
     if cached:
         PREPARED_DONE.set()  # a gyorsítótárból azonnal indulhat a menü
     handled = None
+    if os.path.exists(REOPEN_FLAG):
+        # A dosi-dosi-start.sh indított: a Scripts menü még látszik, a menü a menümag
+        # újratöltése után jön (a szkript kéri), nem most rögtön.
+        try:
+            os.remove(REOPEN_FLAG)
+        except OSError:
+            pass
+        handled = menu_session()
     hotkey = ExitHotkey()
     import threading
     threading.Thread(target=screenshot_hotkey_loop, daemon=True).start()
@@ -4629,6 +4830,13 @@ def watch():
                     run_update()
                     result = run_menu(keyboard, switched=True)
                     log('Menu closed: %s.' % result)
+                if result == 'exit':
+                    # X: a dosi-dosi teljesen leáll, a gyári menü marad. Vissza a
+                    # Scripts menü dosi-dosi-start szkriptjével (vagy újraindítással).
+                    hotkey.close()
+                    stop_fast_switch()
+                    log('Exited with X; dosi-dosi stopped.')
+                    return
             except Exception:  # noqa: BLE001
                 log(traceback.format_exc())
             handled = menu_session() if menu_session()[0] == 'MENU' else handled
@@ -4665,7 +4873,7 @@ LEGACY_LOGS = [os.path.join(ROOT, name) for name in (
 OUR_FILES = LEGACY_FILES + [os.path.join(ROOT, 'Scripts', name) for name in (
     'dosi_dosi.py', 'dosi_dosi_install.sh', 'dosi_dosi_uninstall.sh',  # aláhúzásos korábbi nevek
     'dosi_dosi_tools.sh', 'dosi_dosi_update.sh',
-    'dosi-dosi.py', 'dosi-dosi-install.sh', 'dosi-dosi-uninstall.sh',
+    'dosi-dosi.py', 'dosi-dosi.sh', 'dosi-dosi-start.sh', 'dosi-dosi-install.sh', 'dosi-dosi-uninstall.sh',
     'dosi-dosi-tools.sh', 'dosi-dosi-update.sh',
     # a fejlesztés közbeni, kézzel bemásolt próbafájlok (ha még ott vannak)
     'mister_menu.sh', 'tesztkep.py', 'tesztkep.sh', 'grafikus_proba.py', 'grafikus_proba.sh',
@@ -4790,6 +4998,12 @@ def uninstall(remove_boxart=False):
             say('Restored %s in MiSTer.ini' % key)
         except OSError:
             pass
+    for key, value in load_settings().get('ini_originals_menu', {}).items():
+        try:
+            menu_section_value(key, value, record=False)
+            say('Restored %s in the [Menu] part of MiSTer.ini' % key)
+        except OSError:
+            pass
     try:
         with open(USER_STARTUP, encoding='utf-8') as f:
             text = f.read()
@@ -4894,7 +5108,17 @@ def main():
         print(DOWNLOAD['message'])
     elif '--boot' in sys.argv:
         log('Start --boot (pid %d, parent %d).' % (os.getpid(), os.getppid()))
+        # Bekapcsoláskor két helyről is indul (korai szkript és user-startup.sh).
+        # Ha ebben a bekapcsolásban már futott egy (és az X-szel leállították), a
+        # később induló ne hozza vissza; csak a dosi-dosi-start.sh szkript indíthatja újra.
+        if os.path.exists(STARTED_MARK) and not os.path.exists(REOPEN_FLAG):
+            log('dosi-dosi already ran since power-on; this instance exits.')
+            return
         if single_instance():
+            try:
+                open(STARTED_MARK, 'w').close()
+            except OSError:
+                pass
             watch()
     else:
         run_menu()
