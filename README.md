@@ -53,7 +53,8 @@ It is a single Python file on your SD card. It does not replace the MiSTer's own
 - Restart and exit right from the header.
 
 ### Made for the MiSTer
-- Pixel-perfect bitmap fonts and icons, integer-scaled at any resolution.
+- One pixel-perfect 320×240 design, scaled by whole numbers: 3x at 1024×768, 5x at 1600×1200, and native on a 15 kHz CRT (240p).
+- The shidosi pixel font (Regular and Bold) and matching icons.
 - Page changes slide in with a short eight-column mask transition; flipping through games stays instant.
 - The MiSTer resolution popup is hidden in the menu and still shows in games.
 - Starts within about a second of power-on and comes back from a game without flashing the stock menu.
