@@ -140,7 +140,7 @@ Your games, cores and saves are never touched.
 | `Scripts/dosi-dosi-install.sh`, `Scripts/dosi-dosi-uninstall.sh` | Install and uninstall. |
 | `Scripts/dosi-dosi-start.sh` | Back to dosi-dosi from the stock menu. |
 | `Scripts/dosi-dosi-tools.sh`, `Scripts/dosi-dosi-update.sh` | Run Update All and mark what it added as new. |
-| `fonts/dosi-dosi.ttf`, `fonts/dosi-dosi-large.ttf` | The two pixel fonts (small 7×10, large 11×15 capitals), for design tools. |
+| `fonts/shidosi-Regular.ttf`, `fonts/shidosi-Bold.ttf` | The shidosi pixel font (7 px capitals; 1:1 at size 10), for design tools. |
 | `icons/*.svg` | The pixel-art system icons, for design tools. |
 | `src/fast_switch.c` | Source of the early-start helper. Build: `zig cc -target arm-linux-musleabihf -mcpu=cortex_a9 -Os -static -s -o fast_switch fast_switch.c` |
 | `docs/` | Screenshots for this page. |
